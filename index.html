@@ -86,13 +86,18 @@ main{max-width:560px}
 .nt{padding:14px 16px;margin-top:8px;border-radius:20px;background:var(--glass);border:1px solid var(--bd);cursor:pointer;position:relative}
 .nt.un::before{content:"";position:absolute;right:14px;top:17px;width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .nth{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding-right:14px}
-.ntb{font-size:13px;line-height:1.5;margin-top:6px;white-space:pre-wrap}
+.ntb{font-size:13px;line-height:1.5;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut)}
 .top2{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .chip{padding:8px 14px;border-radius:18px;border:1px solid var(--bd);background:var(--glass);font-size:13px;font-weight:500}
 .note .btn{display:inline-block}
 .hb{display:flex;gap:8px}
 .tg{position:relative}
 .tg b{position:absolute;top:-4px;right:-4px;background:var(--ok);color:#fff;border-radius:10px;font-size:10px;padding:1px 6px;font-weight:700}
+.vrow{display:grid;grid-template-columns:1.3fr .7fr 1fr 36px;gap:6px;align-items:center;margin-top:6px}
+.vrow .f{margin-top:0;padding:10px}
+.vl{font-size:12.5px;font-weight:600;word-break:break-word}
+.lg{position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:16px;background:var(--bg)}
+.lgc{width:min(100%,380px);padding:26px;border-radius:28px;background:var(--glass2);border:1px solid var(--bd);box-shadow:var(--sh)}
 </style></head>
 <body>
 <header><div class="hrow"><h1 id="bn">Dr Apple Admin</h1><div class="hb"><button class="tg" id="bell" onclick="openBell()" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7.5 2 7.5H4S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="bb" style="display:none"></b></button><button class="tg" id="tg" onclick="theme()" aria-label="Toggle light or dark"><svg class="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></div>
@@ -103,6 +108,7 @@ main{max-width:560px}
 <script>
 // Leave blank = test mode (data stays in this browser). Paste your Firebase web config to go online.
 const CFG={apiKey:"AIzaSyAhT2vOtaw8R7wBY-mMA_512ZuJL-VVmzY",authDomain:"dr-apple-10a68.firebaseapp.com",projectId:"dr-apple-10a68",storageBucket:"dr-apple-10a68.firebasestorage.app",messagingSenderId:"949769164621",appId:"1:949769164621:web:4cb8613f9a9a93ba68c904"};
+const MAIL_URL="https://drapple.neostore.workers.dev"; // paste your Cloudflare Worker address here to switch on emails
 
 const $=s=>document.querySelector(s),fmt=n=>'₦'+Math.round(n||0).toLocaleString('en-NG');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -116,23 +122,45 @@ function local(){const L={},rd=c=>ld('dr_'+c,{}),em=c=>(L[c]||[]).forEach(f=>f(O
     del:async(c,id)=>{const o=rd(c);delete o[id];sv('dr_'+c,o);em(c)}}}
 function dbMsg(e){const c=String(e&&e.code||'').replace('firestore/','');
   if(c==='local')return'This copy is NOT connected to Firebase, so it only works inside one browser. Upload the version that has your Firebase config.';
-  if(c==='permission-denied')return'Firebase is blocking this. In the Firebase console go to Firestore > Rules and publish test-mode rules (allow read, write: if true).';
-  if(c==='not-found')return'No Firestore database yet. In the Firebase console create one (Build > Firestore Database > Create database, test mode).';
-  if(c==='slow'||c==='unavailable')return'Cannot reach the database. Check that Firestore is created in the Firebase console and that your internet works.';
+  if(c==='permission-denied')return'Firebase is blocking this. Sign in again, or check that the latest Firestore rules were published.';
+  if(c==='not-found')return'No Firestore database yet. In the Firebase console create one (Build > Firestore Database > Create database).';
+  if(c==='slow'||c==='unavailable')return'Cannot reach the database. Check that Firestore exists in the Firebase console and that your internet works.';
   return'Database error: '+(c||(e&&e.message)||'unknown')}
 function dbErr(e){console.error('DB',e);let b=document.getElementById('dbb');if(!b){b=document.createElement('div');b.id='dbb';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;background:#b3261e;color:#fff;padding:10px 14px;font:600 13px/1.4 system-ui,sans-serif';document.body.appendChild(b)}b.textContent='⚠ '+dbMsg(e)}
+function local(){const L={},rd=c=>ld('dr_'+c,{}),em=c=>(L[c]||[]).forEach(f=>f(Object.entries(rd(c)).map(([id,d])=>({id,...d}))));
+  addEventListener('storage',e=>e.key&&e.key.startsWith('dr_')&&em(e.key.slice(3)));
+  const add=(c,f)=>{(L[c]=L[c]||[]).push(f);em(c);return()=>{L[c]=(L[c]||[]).filter(x=>x!==f)}};
+  return{watch:(c,f)=>add(c,f),
+    watchQ:(c,k,v,f)=>add(c,a=>f(a.filter(x=>x[k]===v))),
+    get:async(c,id)=>{const o=rd(c)[id];return o?{id,...o}:null},
+    set:async(c,id,d)=>{const o=rd(c);o[id]={...o[id],...d};sv('dr_'+c,o);em(c)},
+    del:async(c,id)=>{const o=rd(c);delete o[id];sv('dr_'+c,o);em(c)}}}
+let AU=null;
 async function initDB(){
-  if(!CFG.projectId){if(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))setTimeout(()=>dbErr({code:'local'}),300);return local()}
+  if(!CFG.projectId){if(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))setTimeout(()=>dbErr({code:'local'}),300);
+    AU={local:true,user:{uid:'local',email:'',emailVerified:true},on:cb=>cb(AU.user),token:async()=>'',signOut:async()=>{}};return local()}
   const A=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),
         F=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'),
-        db=F.initializeFirestore(A.initializeApp(CFG),{experimentalAutoDetectLongPolling:true});
-  return{watch:(c,f)=>F.onSnapshot(F.collection(db,c),s=>f(s.docs.map(d=>({id:d.id,...d.data()}))),e=>dbErr(e)),
+        M=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'),
+        app=A.initializeApp(CFG),db=F.initializeFirestore(app,{experimentalAutoDetectLongPolling:true}),au=M.getAuth(app);
+  const cbs=[];let cur=null,first=true;
+  AU={local:false,get user(){return cur},on(cb){cbs.push(cb);if(!first)cb(cur)},
+    signUp:(e,p)=>M.createUserWithEmailAndPassword(au,e,p).then(r=>r.user),
+    signIn:(e,p)=>M.signInWithEmailAndPassword(au,e,p).then(r=>r.user),
+    signOut:()=>M.signOut(au),reset:e=>M.sendPasswordResetEmail(au,e),
+    verify:()=>M.sendEmailVerification(au.currentUser),
+    async refresh(){if(!au.currentUser)return null;await au.currentUser.reload();await au.currentUser.getIdToken(true);cur=au.currentUser;return cur},
+    token:async()=>au.currentUser?au.currentUser.getIdToken():''};
+  await new Promise(res=>M.onAuthStateChanged(au,u=>{cur=u;const f=first;first=false;if(f)res();cbs.forEach(fn=>fn(u))}));
+  const snap=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+  return{watch:(c,f)=>F.onSnapshot(F.collection(db,c),s=>f(snap(s)),e=>dbErr(e)),
+    watchQ:(c,k,v,f)=>F.onSnapshot(F.query(F.collection(db,c),F.where(k,'==',v)),s=>f(snap(s)),e=>dbErr(e)),
+    get:async(c,id)=>{const s=await F.getDoc(F.doc(db,c,id));return s.exists()?{id:s.id,...s.data()}:null},
     set:(c,id,d)=>{const t=setTimeout(()=>dbErr({code:'slow'}),8000);F.setDoc(F.doc(db,c,id),d,{merge:true}).then(()=>{clearTimeout(t);const b=document.getElementById('dbb');b&&b.remove()},e=>{clearTimeout(t);dbErr(e)});return Promise.resolve()},
     del:(c,id)=>{F.deleteDoc(F.doc(db,c,id)).catch(dbErr);return Promise.resolve()}}}
-
-let DB,P=[],O=[],C=[],R=[],N=[],bellOpen=false,ST={name:'Dr Apple',deliveryFee:0,pickupAddress:''},tab='dash',of='todo',rf='pending',imgs=[],opts=[],specs=[],eid=null,cur=null,Q={prod:'',ord:'',ref:'',cpn:''};
+let DB,P=[],O=[],C=[],R=[],N=[],bellOpen=false,ST={name:'Dr Apple',deliveryFee:0,pickupAddress:'',bankName:'',acctName:'',acctNumber:''},tab='dash',of='todo',rf='pending',imgs=[],opts=[],specs=[],vars=[],eid=null,cur=null,Q={prod:'',ord:'',ref:'',cpn:''};
 const TABS={dash:'Dashboard',prod:'Products',ord:'Orders',ref:'Refunds',cpn:'Coupons',set:'Settings'};
-const DS=['not_shipped','processing','dispatched','out_for_delivery','delivered'],PS=['processing','ready_for_pickup','picked_up'];
+const DS=['awaiting_payment','placed','confirmed','processing','dispatched','out_for_delivery','delivered','cancelled'],PS=['awaiting_payment','placed','confirmed','processing','ready_for_pickup','picked_up','cancelled'];
 const TG={Hot:'🔥',Sale:'🏷️',New:'✨',Limited:'⏳'};
 const OPT={Phones:[{name:'Color',values:['Black','Blue','Silver']},{name:'Memory',values:['128GB','256GB']}],Tablets:[{name:'Memory',values:['64GB','128GB']}],Laptops:[{name:'RAM',values:['8GB','16GB']}],Audio:[{name:'Color',values:['Black','White']}],Wearables:[{name:'Color',values:['Black','Pink','Silver']}]};
 const cm=n=>n?Number(n).toLocaleString('en-US'):'',num=s=>Number(String($(s).value).replace(/\D/g,''))||0;
@@ -197,32 +225,37 @@ const SEED=[
 ['300W Portable Power Station','Gadgets','New',285000,0,5,12,'☀️','Solar-ready backup power for lights and fans.'],
 ['6" E-Reader','Gadgets','',54000,0,9,23,'📖','Glare-free screen, weeks of battery.']];
 if(SEED.length!==50)console.warn('SEED count',SEED.length);
+const ADMIN_UID='QUYbNqSroITbKblA4rC8Al8k9Ma2';let started=false;
 function seed(){
-  SEED.forEach((s,i)=>{const c=PAL[s[1]]||['#333','#999'];DB.set('products','S'+(i+1),{name:s[0],category:s[1],tag:s[2],price:s[3],oldPrice:s[4],stock:s[5],sold:s[6],images:[ph(s[7],c[0],c[1]),ph(s[7],c[1],c[0])],desc:s[8],active:true,options:OPT[s[1]]||[],specs:[{k:'Condition',v:'Brand new'},{k:'Warranty',v:'12 months'}],noRefund:/Protector|Pouch/.test(s[0])})});
+  SEED.forEach((s,i)=>{const c=PAL[s[1]]||['#333','#999'],vl=combos(OPT[s[1]]||[]).map((k,j,a)=>({key:k,stock:j%4===3?0:Math.max(1,Math.floor(s[5]/a.length)),price:0}));DB.set('products','S'+(i+1),{name:s[0],category:s[1],tag:s[2],price:s[3],oldPrice:s[4],stock:vl.length?vl.reduce((t,v)=>t+v.stock,0):s[5],variants:vl,sold:s[6],images:[ph(s[7],c[0],c[1]),ph(s[7],c[1],c[0])],desc:s[8],active:true,options:OPT[s[1]]||[],specs:[{k:'Condition',v:'Brand new'},{k:'Warranty',v:'12 months'}],noRefund:/Protector|Pouch/.test(s[0])})});
   [['K1',{code:'FREESHIP',type:'freedel',value:0,item:'',minOrder:0,limit:0,creator:'',perCustomer:false}],['K2',{code:'BIG5',type:'percent',value:5,item:'',minOrder:500000,limit:0,creator:'',perCustomer:true}],['K3',{code:'TUNDE10',type:'percent',value:10,item:'',minOrder:0,limit:20,creator:'@tunde_tech',perCustomer:true}]]
-   .forEach(([id,d])=>DB.set('coupons',id,{...d,expiresAt:0,reward:false,active:true,used:0,usedBy:[],createdAt:Date.now()}))}
+   .forEach(([id,d])=>DB.set('coupons',d.code,{...d,expiresAt:0,reward:false,active:true,used:0,usedBy:[],createdAt:Date.now()}))}
 
-(async()=>{DB=await initDB();
-  DB.watch('products',a=>{P=a;if(!CFG.projectId&&ld('seedv',0)<3){sv('seedv',3);seed()}render()});
+function startAdmin(){if(started)return;started=true;
+  DB.watch('products',a=>{P=a;if(!CFG.projectId&&ld('seedv',0)<4){sv('seedv',4);seed()}render()});
   DB.watch('orders',a=>{O=a.sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));render()});
   DB.watch('refunds',a=>{R=a.sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));render()});
   DB.watch('notifications',a=>{N=a;badge();notifyNew(mineN());if(bellOpen)openBell()});
   DB.watch('coupons',a=>{C=a;render()});
   DB.watch('settings',a=>{const s=a.find(x=>x.id==='store');if(s){ST={...ST,...s};$('#bn').textContent=ST.name+' Admin'}render()});
-  render();
-})();
+  render()}
+(async()=>{DB=await initDB();AU.on(u=>{loginUI(u);if(AU.local||(u&&u.uid===ADMIN_UID))startAdmin()})})();
 
 const NK=c=>((c&&(c.email||c.phone))||'').toLowerCase(),fn=c=>((c&&c.name)||'there').trim().split(' ')[0];
 const itx=a=>(a||[]).map(i=>i.name+(i.opts?' ('+i.opts+')':'')+' ×'+i.qty).join(', ');
+const bankTxt=o=>o.bank&&o.bank.acctNumber?`${o.bank.bankName||''} · ${o.bank.acctName||''} · ${o.bank.acctNumber}`:'the bank details on your order page';
 const MSG={
  placed:o=>({subject:`Order ${o.id} confirmed`,body:`Dear ${fn(o.customer)}, thank you for your order! We have received your payment of ${fmt(o.amountPaid)} for order ${o.id} (${itx(o.items)}). We will let you know as soon as it is being processed. Thank you for shopping with ${ST.name||'Dr Apple'}.`}),
- status:(o,s)=>{const t={processing:'is now being processed. We are getting your items ready.',dispatched:'has been dispatched and is on its way to you.',out_for_delivery:'is out for delivery. Please keep your phone close so our rider can reach you.',delivered:'has been delivered. We hope you love it! If anything is wrong, you can request a refund from your Account page.',ready_for_pickup:`is ready for pickup at ${o.pickupAddress||'the store'}. Please bring your order number.`,picked_up:'has been picked up. Thank you, we hope you enjoy it!'}[s];return t?{subject:`Order ${o.id}: ${s.replace(/_/g,' ')}`,body:`Dear ${fn(o.customer)}, your order ${o.id} ${t}`}:null},
+ placedTransfer:o=>({subject:`Order ${o.id} received: please complete your transfer`,body:`Dear ${fn(o.customer)}, thank you for your order (${itx(o.items)})! To complete it, please transfer ${fmt(o.total)} to ${bankTxt(o)} and use ${o.id} as the reference. We will confirm your payment and then start processing your order. We are holding your items for you in the meantime.`}),
+ placedPickup:o=>({subject:`Order ${o.id} received`,body:`Dear ${fn(o.customer)}, thank you for your order (${itx(o.items)})! You chose to pay when you collect. We will tell you when it is ready at ${o.pickupAddress||'the store'}. Total to pay: ${fmt(o.total)}.`}),
+ payOk:o=>({subject:`Payment confirmed for order ${o.id}`,body:`Dear ${fn(o.customer)}, we have received your payment of ${fmt(o.total)} for order ${o.id}. Thank you! We will keep you updated as your order moves along.`}),
+ status:(o,s)=>{const t={confirmed:'has been confirmed. Thank you!',processing:'is now being processed. We are getting your items ready.',dispatched:'has been dispatched and is on its way to you.',out_for_delivery:'is out for delivery. Please keep your phone close so our rider can reach you.',delivered:'has been delivered. We hope you love it! If anything is wrong, you can request a refund from your Account page.',ready_for_pickup:`is ready for pickup at ${o.pickupAddress||'the store'}. Please bring your order number.`,picked_up:'has been picked up. Thank you, we hope you enjoy it!',cancelled:'has been cancelled because we did not receive payment in time. If you already paid, please contact us with your transfer receipt and we will sort it out.'}[s];return t?{subject:`Order ${o.id}: ${s.replace(/_/g,' ')}`,body:`Dear ${fn(o.customer)}, your order ${o.id} ${t}`}:null},
  refReq:r=>({subject:'We received your refund request',body:`Dear ${fn(r.customer)}, we are truly sorry that something was wrong with your order. Your refund request ${r.id} for ${itx(r.items)} (${fmt(r.amount)}) on order ${r.orderId} has been received. Our team will review it and update you very soon.`}),
- refOk:r=>({subject:'Your refund has been approved',body:`Dear ${fn(r.customer)}, good news! Your refund request ${r.id} for ${fmt(r.amount)} has been approved. The money is being sent back to the account you paid from, and it can take a few business days to show up. What to do next: nothing, just keep an eye on your account. If it has not arrived after a few business days, contact us with your order number ${r.orderId}.${r.note?' Note from us: '+r.note:''}`}),
+ refOk:r=>({subject:'Your refund has been approved',body:`Dear ${fn(r.customer)}, good news! Your refund request ${r.id} for ${fmt(r.amount)} has been approved. It will be sent back using the same way you paid. For bank transfers or cash payments we may contact you for your account details. What to do next: nothing for now. If you have not heard from us or received it after a few business days, contact us with your order number ${r.orderId}.${r.note?' Note from us: '+r.note:''}`}),
  refNo:r=>({subject:'About your refund request',body:`Dear ${fn(r.customer)}, we are very sorry. After reviewing your refund request ${r.id} for order ${r.orderId}, we are unable to approve it. Reason: ${r.note}. If you think this is a mistake, please contact us with more details or photos and we will gladly take another look.`}),
- adminOrder:o=>({subject:`New order ${o.id}`,body:`New order ${o.id} from ${o.customer.name} (${o.customer.email||o.customer.phone}): ${itx(o.items)}. Total ${fmt(o.total)}, paid. ${o.fulfil==='pickup'?'Customer will pick up.':'Deliver to: '+o.deliveryAddress}`}),
+ adminOrder:o=>({subject:`New order ${o.id}`,body:`New order ${o.id} from ${o.customer.name} (${o.customer.email||o.customer.phone}): ${itx(o.items)}. Total ${fmt(o.total)}. Payment: ${o.payLabel||'Card'}${o.payStatus==='awaiting'?' (waiting for you to confirm the transfer)':''}. ${o.fulfil==='pickup'?'Customer will pick up.':'Deliver to: '+o.deliveryAddress}`}),
  adminRef:r=>({subject:`New refund request ${r.id}`,body:`${r.customer.name} requested a refund of ${fmt(r.amount)} on order ${r.orderId}: ${itx(r.items)}. Reason: ${r.reason}. They say: "${r.details}". Review it in the Refunds tab.`})};
-function notify(to,m,x){if(!m||!to)return;const id='N'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);return DB.set('notifications',id,{id,to,title:m.subject,body:m.body,createdAt:Date.now(),read:false,...x})}
+function notify(to,m,x){if(!m||!to)return;const id='N'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);DB.set('notifications',id,{id,to,by:AU&&AU.user?AU.user.uid:'local',title:m.subject,body:m.body,createdAt:Date.now(),read:false,...x});if(MAIL_URL)setTimeout(async()=>{try{await fetch(MAIL_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({nid:id,token:AU?await AU.token():''})})}catch(e){}},1500);return id}
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
 let firstN=true,shown=new Set(ld('shownN',[]));
 const permOk=()=>typeof Notification!=='undefined';
@@ -238,7 +271,7 @@ function badge(){const u=mineN().filter(n=>!n.read).length,b=$('#bb');b.style.di
 function openBell(){bellOpen=true;const my=mineN();sh(`<div class="top2"><h2>Notifications</h2>${my.some(n=>!n.read)?'<button class="chip" onclick="readAll()">Mark all read</button>':''}</div>${permBox()}${ntList(my)}`)}
 function drawBell(){if(bellOpen)openBell()}
 function readAll(){mineN().filter(n=>!n.read).forEach(n=>DB.set('notifications',n.id,{read:true}))}
-function openN(id){const n=N.find(x=>x.id===id);if(!n)return;if(!n.read)DB.set('notifications',id,{read:true});bellOpen=false;if(n.refundId){go('ref');openRef(n.refundId)}else if(n.orderId)openOrd(n.orderId)}
+function openN(id){const n=N.find(x=>x.id===id);if(!n)return;if(!n.read)DB.set('notifications',id,{read:true});bellOpen=false;sh(`<h2>${esc(n.title)}</h2><div class="sd">${ago(n.createdAt)}</div><p style="margin-top:14px;line-height:1.65;white-space:pre-wrap">${esc(n.body)}</p>${n.refundId?`<button class="btn" style="width:100%;margin-top:14px" onclick="closeSh();go('ref');openRef('${n.refundId}')">Open refund</button>`:n.orderId?`<button class="btn" style="width:100%;margin-top:14px" onclick="closeSh();go('ord');openOrd('${n.orderId}')">Open order</button>`:''}<button class="btn o" style="width:100%;margin-top:10px" onclick="closeSh()">Close</button>`)}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
 function sh(h){$('#sh').innerHTML=h;$('#ov').classList.add('on')}
 function closeSh(){bellOpen=false;$('#ov').classList.remove('on')}
@@ -267,12 +300,12 @@ const when=t=>new Date(t||Date.now()).toLocaleString('en-NG',{dateStyle:'medium'
 
 function rDash(){
   const rev=O.reduce((s,o)=>s+(o.amountPaid||0)-(o.refundedAmount||0),0),act=P.filter(p=>p.active!==false),low=act.filter(p=>p.stock<=5);
-  return `<div class="stats"><div class="stat"><small>Revenue (after refunds)</small><b>${fmt(rev)}</b></div><div class="stat"><small>Orders to process</small><b>${O.filter(o=>!done(o)).length}</b></div><div class="stat"><small>Refunds to review</small><b>${R.filter(r=>r.status==='pending').length}</b></div><div class="stat"><small>Units in stock</small><b>${act.reduce((s,p)=>s+(p.stock||0),0)}</b></div></div>
+  return `<div class="stats"><div class="stat"><small>Revenue (after refunds)</small><b>${fmt(rev)}</b></div><div class="stat"><small>Orders to process</small><b>${O.filter(o=>!done(o)).length}</b></div><div class="stat"><small>Refunds to review</small><b>${R.filter(r=>r.status==='pending').length}</b></div><div class="stat"><small>Transfers to confirm</small><b>${O.filter(o=>o.payStatus==='awaiting').length}</b></div></div>
   ${low.length?`<h2 style="margin-bottom:6px">Running low</h2>${low.map(p=>`<div class="row click" onclick="openProd('${p.id}')">${thumb(p.id)}<div class="grow"><div class="nm">${esc(p.name)}</div><div class="sd">${p.stock>0?p.stock+' left':'Sold out'}</div></div><button class="ic" onclick="event.stopPropagation();restock('${p.id}')" aria-label="Add stock">＋</button></div>`).join('')}`:''}`}
 
 function lOrd(){
   const q=Q.ord.trim().toLowerCase(),l=O.filter(o=>(of==='all'||(of==='todo')===!done(o))&&(!q||o.id.toLowerCase().includes(q)||(o.customer?.name||'').toLowerCase().includes(q)));
-  return l.map(o=>{const it=o.items||[];return `<div class="row click" onclick="openOrd('${o.id}')">${thumb(it[0]&&it[0].id)}<div class="grow"><div class="nm">${esc(it[0]?it[0].name:'')}${it.length>1?' +'+(it.length-1)+' more':''}</div><div class="sd">${esc(o.id)} · ${esc(o.customer?.name||'')} · ${o.fulfil==='pickup'?'🏬 Pickup':'🚚 Delivery'}</div><div class="sd"><b>${esc(stat(o))}</b></div></div><b>${fmt(o.total)}</b></div>`}).join('')||'<div class="sd" style="padding:30px 0;text-align:center">Nothing here.</div>'}
+  return l.map(o=>{const it=o.items||[];return `<div class="row click" onclick="openOrd('${o.id}')">${thumb(it[0]&&it[0].id)}<div class="grow"><div class="nm">${esc(it[0]?it[0].name:'')}${it.length>1?' +'+(it.length-1)+' more':''}</div><div class="sd">${esc(o.id)} · ${esc(o.customer?.name||'')} · ${o.fulfil==='pickup'?'🏬 Pickup':'🚚 Delivery'}</div><div class="sd"><b>${esc(stat(o))}</b>${o.payStatus&&o.payStatus!=='paid'?' · '+(o.payStatus==='awaiting'?'⏳ transfer to confirm':'pay at pickup'):''}</div></div><b>${fmt(o.total)}</b></div>`}).join('')||'<div class="sd" style="padding:30px 0;text-align:center">Nothing here.</div>'}
 function openOrd(id){
   const o=O.find(x=>x.id===id);if(!o)return;cur=id;const pk=o.fulfil==='pickup',st=pk?PS:DS,rs=R.filter(r=>r.orderId===id);
   sh(`<h2>${esc(o.id)}</h2><div class="sd">${pk?'🏬 Pickup order':'🚚 Delivery order'} · ${when(o.createdAt)}</div>
@@ -283,8 +316,21 @@ function openOrd(id){
   <div class="drow"><span>Subtotal</span><span>${fmt(o.subtotal)}</span></div>${o.discount?`<div class="drow"><span>Discount</span><span>−${fmt(o.discount)}</span></div>`:''}
   <div class="drow"><span>${pk?'Pickup':'Delivery'}</span><span>${o.deliveryFee?fmt(o.deliveryFee):'Free'}</span></div><div class="drow"><span>Total paid</span><span>${fmt(o.total)}</span></div>
   ${rs.map(r=>`<div class="drow"><span>Refund ${esc(r.id)}</span><span>${rlab(r)}</span></div>`).join('')}</div>
+  <div class="drow"><span>Payment</span><span>${esc(o.payLabel||'Paid')} · ${o.payStatus==='awaiting'?'awaiting confirmation':o.payStatus==='unpaid_pickup'?'unpaid, pays at pickup':'paid'}</span></div>${o.payStatus==='awaiting'?'<button class="btn" style="width:100%;margin-top:10px" onclick="confirmPay()">Confirm payment received</button><button class="btn o" style="width:100%;margin-top:8px" onclick="cancelOrder()">Cancel order and restock</button>':o.payStatus==='unpaid_pickup'?'<button class="btn" style="width:100%;margin-top:10px" onclick="markPaid()">Mark as paid</button>':''}
   <label>Status</label><select class="f" id="ds">${st.map(s=>`<option ${o.deliveryStatus===s?'selected':''} value="${s}">${s.replace(/_/g,' ')}</option>`).join('')}</select>
   <div style="display:flex;gap:8px;margin-top:16px"><button class="btn o" style="flex:1" onclick="closeSh()">Close</button><button class="btn" style="flex:1" onclick="saveDs()">Save status</button></div>`)}
+function loginUI(u){let d=$('#lg');if(!d){d=document.createElement('div');d.id='lg';d.className='lg';document.body.appendChild(d)}
+  if(AU.local||(u&&u.uid===ADMIN_UID)){d.style.display='none';return}
+  d.style.display='grid';d.innerHTML=`<div class="lgc"><h2>Dr Apple Admin</h2><div class="sd" style="margin:6px 0 10px">v3 · ${u?'This account is not an admin account.':'Sign in to continue'}</div><input class="f" id="le" type="email" placeholder="Email" autocomplete="email"><input class="f" id="lp" type="password" placeholder="Password" autocomplete="current-password"><div class="sd" id="lm" style="margin:8px 0;color:#e5484d"></div><button class="btn" style="width:100%" onclick="aLogin()">Sign in</button><button class="btn o" style="width:100%;margin-top:8px" onclick="aReset()">Forgot password</button>${u?'<button class="btn o" style="width:100%;margin-top:8px" onclick="AU.signOut()">Sign out</button>':''}</div>`}
+async function aLogin(){const m=$('#lm');try{await AU.signIn($('#le').value.trim(),$('#lp').value)}catch(e){m.textContent=String(e.code||'').includes('too-many')?'Too many tries. Wait a few minutes.':'Email or password is wrong.'}}
+async function aReset(){const e=$('#le').value.trim(),m=$('#lm');if(!e)return m.textContent='Type your email first.';try{await AU.reset(e)}catch(x){}m.style.color='var(--mut)';m.textContent='If that account exists, a reset link was sent.'}
+async function confirmPay(){const o=O.find(x=>x.id===cur);if(!o)return;await DB.set('orders',o.id,{payStatus:'paid',amountPaid:o.total,payments:[...(o.payments||[]),{reference:'TRANSFER-'+o.id,amount:o.total,channel:'bank transfer',confirmedAt:Date.now()}],deliveryStatus:'confirmed'});notify(NK(o.customer),MSG.payOk(o),{orderId:o.id});closeSh();toast('Payment confirmed ✓')}
+async function markPaid(){const o=O.find(x=>x.id===cur);if(!o)return;await DB.set('orders',o.id,{payStatus:'paid',amountPaid:o.total,payments:[...(o.payments||[]),{reference:'PICKUP-'+o.id,amount:o.total,channel:'pay at pickup',confirmedAt:Date.now()}]});notify(NK(o.customer),MSG.payOk(o),{orderId:o.id});closeSh();toast('Marked as paid ✓')}
+async function cancelOrder(){const o=O.find(x=>x.id===cur);if(!o||!confirm('Cancel this order and put the items back in stock?'))return;
+  for(const i of o.items||[]){const p=P.find(x=>x.id===i.id);if(!p)continue;const vs=p.variants||[];
+    if(vs.length&&i.key!==undefined){const nv=vs.map(v=>v.key===i.key?{...v,stock:(v.stock||0)+i.qty}:v);await DB.set('products',p.id,{variants:nv,stock:nv.reduce((t,v)=>t+(v.stock||0),0),sold:Math.max(0,(p.sold||0)-i.qty)})}
+    else await DB.set('products',p.id,{stock:(p.stock||0)+i.qty,sold:Math.max(0,(p.sold||0)-i.qty)})}
+  await DB.set('orders',o.id,{deliveryStatus:'cancelled'});notify(NK(o.customer),MSG.status(o,'cancelled'),{orderId:o.id});closeSh();toast('Order cancelled and restocked')}
 async function saveDs(){const o=O.find(x=>x.id===cur),s=$('#ds').value;await DB.set('orders',cur,{deliveryStatus:s});if(o&&s!==o.deliveryStatus)notify(NK(o.customer),MSG.status({...o,deliveryStatus:s},s),{orderId:o.id});closeSh();toast('Status saved ✓')}
 
 function lRef(){
@@ -311,10 +357,10 @@ async function decide(ok){
 function lProd(){
   const q=Q.prod.trim().toLowerCase();
   return P.filter(p=>p.active!==false&&(!q||(p.name||'').toLowerCase().includes(q))).map(p=>`<div class="row">${thumb(p.id)}<div class="grow"><div class="nm">${esc(p.name)}</div><div class="sd">${esc(p.category)} · ${fmt(p.price)} · ${p.stock>0?p.stock+' in stock':'<b>Sold out</b>'}${p.noRefund?' · no refunds':''}</div></div>${p.tag?`<span class="tag">${TG[p.tag]||''} ${esc(p.tag)}</span>`:''}<button class="ic" onclick="restock('${p.id}')" aria-label="Add stock">＋</button><button class="ic" onclick="openProd('${p.id}')" aria-label="Edit">✎</button><button class="ic" onclick="delProd('${p.id}')" aria-label="Delete">🗑</button></div>`).join('')||'<div class="sd" style="padding:30px 0;text-align:center">No products found.</div>'}
-async function restock(id){const n=parseInt(prompt('How many units did you receive?'),10);if(!(n>0))return;const p=P.find(x=>x.id===id);await DB.set('products',id,{stock:(p.stock||0)+n});toast('+'+n+' added to stock ✓')}
+async function restock(id){const p0=P.find(x=>x.id===id);if(p0&&(p0.variants||[]).length)return toast('This product has combinations. Tap ✎ and use ＋ next to each one.');const n=parseInt(prompt('How many units did you receive?'),10);if(!(n>0))return;const p=P.find(x=>x.id===id);await DB.set('products',id,{stock:(p.stock||0)+n});toast('+'+n+' added to stock ✓')}
 function addStock(){const n=parseInt(prompt('How many units are you adding?'),10);if(n>0){$('#ps').value=(Number($('#ps').value)||0)+n;toast('+'+n+' added. Press Save.')}}
 function openProd(id){
-  eid=id||null;const p=id?P.find(x=>x.id===id):{};imgs=[...(p.images||[])];opts=JSON.parse(JSON.stringify(p.options||[]));specs=JSON.parse(JSON.stringify(p.specs||[]));
+  eid=id||null;const p=id?P.find(x=>x.id===id):{};imgs=[...(p.images||[])];opts=JSON.parse(JSON.stringify(p.options||[]));specs=JSON.parse(JSON.stringify(p.specs||[]));vars=JSON.parse(JSON.stringify(p.variants||[]));
   const cats=[...new Set(P.map(x=>x.category).filter(Boolean))];
   sh(`<h2>${id?'Edit product':'Add product'}</h2>
   <label>Photos (up to 4)</label><div class="imgs" id="im"></div>
@@ -325,14 +371,20 @@ function openProd(id){
   <div><label>Tag</label><select class="f" id="pt">${['','Hot','Sale','New','Limited'].map(t=>`<option ${p.tag===t?'selected':''} value="${t}">${t?(TG[t]+' '+t):'None'}</option>`).join('')}</select></div></div>
   <div class="sd" style="margin-top:6px">Limited shows "Only N left" on the shop, but only when stock is 5 or fewer.</div>
   <div class="two"><div><label>Price (₦)</label><input class="f money" id="pp" inputmode="numeric" value="${cm(p.price)}" placeholder="0"></div><div><label>Old price (₦, optional)</label><input class="f money" id="po" inputmode="numeric" value="${cm(p.oldPrice)}" placeholder="0"></div></div>
-  <label>Stock quantity</label><div style="display:flex;gap:8px"><input class="f" id="ps" type="number" min="0" value="${p.stock??''}" style="margin-top:6px"><button class="btn o" style="margin-top:6px;white-space:nowrap;padding:0 16px" onclick="addStock()">＋ Add</button></div>
+  <label>Stock quantity (with options, set stock per combination below)</label><div style="display:flex;gap:8px"><input class="f" id="ps" type="number" min="0" value="${p.stock??''}" style="margin-top:6px"><button class="btn o" style="margin-top:6px;white-space:nowrap;padding:0 16px" onclick="addStock()">＋ Add</button></div>
   <label>Options customers choose (colour, memory…)</label><div id="ox"></div><button class="btn o" style="margin-top:8px;width:100%" onclick="opts.push({name:'',values:[]});drawOx()">+ Add option</button>
+  <label>Stock by combination</label><div id="vx"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn o" style="flex:1" onclick="genVar()">Generate combinations</button><button class="btn o" style="flex:1" onclick="allVar()">Set all available</button></div>
   <label>Specifications</label><div id="sx"></div><button class="btn o" style="margin-top:8px;width:100%" onclick="specs.push({k:'',v:''});drawOx()">+ Add specification</button>
   <label>Description</label><textarea class="f" id="pd" rows="3">${esc(p.desc)}</textarea>
   <label class="chk"><input type="checkbox" id="pnr" ${p.noRefund?'checked':''}> Non-refundable product</label>
   <div style="display:flex;gap:8px;margin-top:16px"><button class="btn o" style="flex:1" onclick="closeSh()">Cancel</button><button class="btn" style="flex:1" onclick="saveProd()">${id?'Save changes':'Create product'}</button></div>`);
-  drawImgs();drawOx();
+  drawImgs();drawOx();drawVar();
 }
+function combos(l){const o=(l||[]).filter(x=>x.name.trim()&&x.values.length);if(!o.length)return[];return o.reduce((a,x)=>a.flatMap(p=>x.values.map(v=>[...p,x.name.trim()+'='+v])),[[]]).map(p=>p.join(';'))}
+function genVar(){const old=Object.fromEntries(vars.map(v=>[v.key,v]));vars=combos(opts).map(k=>old[k]||{key:k,stock:0,price:0});drawVar()}
+function drawVar(){const e=$('#vx');if(!e)return;e.innerHTML=vars.length?`<div class="sd">How many do you have of each? 0 means not available.</div>${vars.map((v,i)=>`<div class="vrow"><div class="vl">${esc(v.key.split(';').map(x=>x.replace('=',': ')).join(' · '))}</div><input class="f" type="number" min="0" placeholder="Stock" value="${v.stock||''}" oninput="vars[${i}].stock=Number(this.value)||0"><input class="f money" inputmode="numeric" placeholder="Price (optional)" value="${cm(v.price)}" oninput="vars[${i}].price=Number(this.value.replace(/\D/g,''))||0"><button class="ic" onclick="addVar(${i})" aria-label="Add stock">＋</button></div>`).join('')}`:'<div class="sd">Add options above, then tap Generate combinations.</div>'}
+function addVar(i){const n=parseInt(prompt('How many units are you adding?'),10);if(n>0){vars[i].stock=(vars[i].stock||0)+n;drawVar()}}
+function allVar(){if(!vars.length)genVar();if(!vars.length)return toast('Add options first');const n=parseInt(prompt('Set every combination to how many units?'),10);if(n>=0){vars.forEach(v=>v.stock=n);drawVar()}}
 function drawOx(){
   $('#ox').innerHTML=opts.map((o,i)=>`<div class="orow"><input class="f" placeholder="Option (e.g. Color)" value="${esc(o.name)}" oninput="opts[${i}].name=this.value"><input class="f" placeholder="Values, comma separated" value="${esc((o.values||[]).join(', '))}" oninput="opts[${i}].values=this.value.split(',').map(x=>x.trim()).filter(Boolean)"><button class="ic" onclick="opts.splice(${i},1);drawOx()" aria-label="Remove">✕</button></div>`).join('');
   $('#sx').innerHTML=specs.map((o,i)=>`<div class="orow"><input class="f" placeholder="e.g. Screen" value="${esc(o.k)}" oninput="specs[${i}].k=this.value"><input class="f" placeholder='e.g. 6.4" AMOLED' value="${esc(o.v)}" oninput="specs[${i}].v=this.value"><button class="ic" onclick="specs.splice(${i},1);drawOx()" aria-label="Remove">✕</button></div>`).join('')}
@@ -342,8 +394,8 @@ async function addImgs(inp){for(const f of[...inp.files]){if(imgs.length>=4){toa
 async function saveProd(){
   const name=$('#pn').value.trim(),price=num('#pp');
   if(!name||!price)return toast('Add a name and price');
-  const id=eid||'P'+Date.now().toString(36);
-  await DB.set('products',id,{name,category:$('#pc').value.trim()||'General',tag:$('#pt').value,price,oldPrice:num('#po'),stock:Number($('#ps').value)||0,desc:$('#pd').value.trim(),images:imgs,active:true,
+  const id=eid||'P'+Date.now().toString(36);genVar();const total=vars.length?vars.reduce((t,v)=>t+(v.stock||0),0):Number($('#ps').value)||0;
+  await DB.set('products',id,{name,category:$('#pc').value.trim()||'General',tag:$('#pt').value,price,oldPrice:num('#po'),stock:total,desc:$('#pd').value.trim(),images:imgs,variants:vars,active:true,
     options:opts.filter(o=>o.name.trim()&&o.values.length).map(o=>({name:o.name.trim(),values:o.values})),specs:specs.filter(s=>s.k.trim()&&s.v.trim()),noRefund:$('#pnr').checked,sold:(P.find(x=>x.id===id)?.sold)||0});
   closeSh();toast('Product saved ✓')}
 async function delProd(id){if(confirm('Delete this product?')){await DB.del('products',id);toast('Product deleted')}}
@@ -373,7 +425,7 @@ async function saveCpn(){
   if(type==='percent'&&(value<1||value>100))return toast('Percent must be 1 to 100');
   if((type==='free'||type==='other')&&!item)return toast('Say what the customer gets');
   let exp=0;if(dv==='date'){exp=new Date($('#kd').value).getTime();if(!exp||exp<Date.now())return toast('Pick a future end date')}else if(dv!=='0')exp=Date.now()+Number(dv)*36e5;
-  await DB.set('coupons','C'+Date.now().toString(36),{code,type,value:type==='percent'?value:0,item:type==='free'||type==='other'?item:'',minOrder:num('#km'),limit:Number($('#kl').value)||0,creator:$('#kcr').value.trim(),perCustomer:$('#kpc').checked,expiresAt:exp,reward:false,active:true,used:0,usedBy:[],createdAt:Date.now()});
+  await DB.set('coupons',code,{code,type,value:type==='percent'?value:0,item:type==='free'||type==='other'?item:'',minOrder:num('#km'),limit:Number($('#kl').value)||0,creator:$('#kcr').value.trim(),perCustomer:$('#kpc').checked,expiresAt:exp,reward:false,active:true,used:0,usedBy:[],createdAt:Date.now()});
   closeSh();toast('Code created ✓')}
 async function togCpn(id){const c=C.find(x=>x.id===id);await DB.set('coupons',id,{active:c.active===false})}
 async function delCpn(id){if(confirm('Delete this code?'))await DB.del('coupons',id)}
@@ -382,9 +434,10 @@ function rSet(){
   return `<h2 style="margin-bottom:6px">Settings</h2><label>Store name</label><input class="f" id="sn" value="${esc(ST.name)}">
   <label>Delivery fee (₦, 0 for free)</label><input class="f money" id="sf" inputmode="numeric" value="${cm(ST.deliveryFee)}" placeholder="0">
   <label>Pickup address (shown to customers who choose pickup)</label><textarea class="f" id="sa" rows="2" placeholder="Shop 12, Main Market, Yola">${esc(ST.pickupAddress)}</textarea>
+  <label>Bank name (for bank transfers)</label><input class="f" id="sbn" value="${esc(ST.bankName)}"><label>Account name</label><input class="f" id="san" value="${esc(ST.acctName)}"><label>Account number</label><input class="f" id="sac" inputmode="numeric" value="${esc(ST.acctNumber)}">
   <button class="btn" style="margin-top:14px;width:100%" onclick="saveSet()">Save settings</button>
-  <button class="btn o" style="margin-top:10px;width:100%" onclick="seed();toast('Sample products and codes loaded')">Reload sample products</button>`}
-async function saveSet(){await DB.set('settings','store',{name:$('#sn').value.trim()||'Dr Apple',deliveryFee:num('#sf'),pickupAddress:$('#sa').value.trim()});toast('Saved ✓');document.activeElement.blur()}
+  <button class="btn o" style="margin-top:10px;width:100%" onclick="seed();toast('Sample products and codes loaded')">Reload sample products</button>${AU.local?'':'<button class="btn o" style="margin-top:10px;width:100%" onclick="AU.signOut().then(()=>location.reload())">Sign out</button>'}`}
+async function saveSet(){await DB.set('settings','store',{name:$('#sn').value.trim()||'Dr Apple',deliveryFee:num('#sf'),pickupAddress:$('#sa').value.trim(),bankName:$('#sbn').value.trim(),acctName:$('#san').value.trim(),acctNumber:$('#sac').value.trim()});toast('Saved ✓');document.activeElement.blur()}
 function theme(){const r=document.documentElement,d=r.dataset.t?r.dataset.t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.t=d?'light':'dark';localStorage.setItem('t',r.dataset.t);const b=document.querySelector('#tg');if(b){b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin')}}
 </script>
 </body></html>
